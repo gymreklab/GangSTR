@@ -90,9 +90,12 @@ bool expansion_aware_realign(const std::string& seq,
   *re_end = RE_NOMATCH;
   int32_t read_len = (int32_t)seq.size();
   int32_t period = (int32_t)motif.size();
+  // Flank coordinates refer to the template, whose flank length comes from the
+  // global read length estimate and may differ from the length of this read.
+  int32_t flank_len = (int32_t)pre_flank.size();
   // Find longest stretch of motif as starting point of our search.
   //find_longest_stretch(seq, motif, &min_nCopy, &total_nCopy);
-  if (min_nCopy < 2 and total_nCopy < 10){
+  if (read_len < min_match or (min_nCopy < 2 and total_nCopy < 10)){
       *nCopy = 0;
       *score = 0;
       *start_pos = 0;
@@ -174,39 +177,28 @@ bool expansion_aware_realign(const std::string& seq,
 
     // Flank match check
     // Preflank
-    if (read_len - current_start_pos - min_match >= 0 &&
-	read_len - current_start_pos + min_match <= read_len){ //Full match is possible
-      sequence_sub = seq.substr(read_len - current_start_pos - min_match, 2 * min_match);
-      template_sub = var_realign_string.substr(read_len - min_match, 2 * min_match);
+    *fm_pref = FM_NOMATCH;
+    int32_t str_begin = flank_len - current_start_pos; // STR start within the read
+    if (str_begin - min_match >= 0 &&
+	str_begin + min_match <= read_len){ //Full match is possible
+      sequence_sub = seq.substr(str_begin - min_match, 2 * min_match);
+      template_sub = var_realign_string.substr(flank_len - min_match, 2 * min_match);
       if (sequence_sub == template_sub){
 	*fm_pref = FM_COMPLETE;
       }
-      else{
-	*fm_pref = FM_NOMATCH;
-      }
-    }
-    else{
-      *fm_pref = FM_NOMATCH;
     }
     // Postflank
-    if (read_len - current_start_pos + current_nCopy * period + min_match <= read_len &&
-	read_len - current_start_pos + current_nCopy * period - min_match >= 0){ //Full match is possible
-      sequence_sub = seq.substr(read_len - current_start_pos + current_nCopy * period - min_match, 2 * min_match);
-      template_sub = var_realign_string.substr(read_len + current_nCopy * period - min_match, 2 * min_match);
-      
+    *fm_posf = FM_NOMATCH;
+    int32_t str_end = str_begin + current_nCopy * period; // STR end within the read
+    if (str_end - min_match >= 0 &&
+	str_end + min_match <= read_len){ //Full match is possible
+      sequence_sub = seq.substr(str_end - min_match, 2 * min_match);
+      template_sub = var_realign_string.substr(flank_len + current_nCopy * period - min_match, 2 * min_match);
       if (sequence_sub == template_sub){
 	*fm_posf = FM_COMPLETE;
       }
-      else{
-	*fm_posf = FM_NOMATCH;
-      }
-    }
-    else{
-      *fm_posf = FM_NOMATCH;
     }
 
-
-    
     if (current_score > max_score) {
       second_best_score = max_score;
       second_best_nCopy = max_nCopy;
